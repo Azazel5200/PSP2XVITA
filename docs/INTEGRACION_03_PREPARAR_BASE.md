@@ -19,9 +19,10 @@ Desde la raíz de PSP2XVita:
 
 ```bash
 sh scripts/prepare-nativeres-base.sh
+sh scripts/verify-nativeres-base.sh
 ```
 
-El script:
+El primer script:
 
 1. crea un checkout temporal;
 2. descarga únicamente el commit congelado;
@@ -30,7 +31,14 @@ El script:
 5. genera `integrations/nativeres/SOURCE_COMMIT`;
 6. elimina el checkout temporal al terminar.
 
-Si ya existe la carpeta, se detiene para no sobrescribirla:
+El segundo script comprueba:
+
+- que `SOURCE_COMMIT` existe;
+- que contiene el commit esperado;
+- que están presentes los manifests;
+- que existen los puntos de entrada de core, PSP, Vita, plugin, replay y shadercompiler.
+
+Si ya existe la carpeta, el importador se detiene para no sobrescribirla:
 
 ```bash
 sh scripts/prepare-nativeres-base.sh --replace
@@ -40,7 +48,7 @@ sh scripts/prepare-nativeres-base.sh --replace
 
 ## Qué no hace
 
-El script no:
+El importador no:
 
 - modifica el workspace principal;
 - reemplaza `core/`;
@@ -53,14 +61,13 @@ El script no:
 
 ## Siguiente paso después del import
 
-Con la copia preparada:
+Con la copia preparada y verificada:
 
-1. verificar `SOURCE_COMMIT`;
-2. revisar licencia y README de la copia;
-3. probar el workspace NativeRes desde `integrations/nativeres/`;
-4. ejecutar core/replay en PC;
-5. documentar cualquier adaptación de rutas;
-6. integrar solo después PSP/Vita en el workspace PSP2XVita.
+1. revisar licencia y README de la copia;
+2. probar el workspace NativeRes desde `integrations/nativeres/`;
+3. ejecutar core/replay en PC;
+4. documentar cualquier adaptación de rutas;
+5. integrar solo después PSP/Vita en el workspace PSP2XVita.
 
 ## Regla de coexistencia
 
