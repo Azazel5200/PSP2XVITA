@@ -22,10 +22,14 @@ El formato inicial contiene:
 5. estado de captura;
 6. flags de integridad;
 7. fallback;
-8. cantidad de eventos;
-9. eventos con argumentos y timestamp.
+8. cantidad de saltos de secuencia detectados;
+9. cantidad de eventos;
+10. eventos con argumentos y timestamp.
 
-Todavía falta implementar el lector y definir checksum. La salida es little-endian y no depende de heap.
+Un salto de secuencia marca el frame como `FRAME_LOST_EVENTS`, elimina
+`FLAG_NO_LOST_EVENTS` y evita que `mark_complete()` lo presente como una
+captura íntegra. El formato todavía no tiene lector ni checksum. La salida es
+little-endian y no depende de heap.
 
 ## Configuración
 
@@ -49,7 +53,8 @@ Se añadieron pruebas para:
 - espacios y comentarios;
 - niveles y frames de trace;
 - frecuencias ARM permitidas;
-- rechazo de valores inválidos.
+- rechazo de valores inválidos;
+- detección de saltos de secuencia.
 
 ## Importancia
 
