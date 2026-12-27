@@ -1,10 +1,13 @@
 //! Synthetic frame capture for host tests and future Vita dumps.
 //!
 //! Replay owns a fixed event array and does not know about PSP, Vita or GXM.
-//! It can represent complete and incomplete frames so fallback paths are
-//! testable before hardware integration.
+//! It can represent complete, incomplete and loss-marked frames so fallback
+//! paths are testable before hardware integration.
 
-use crate::protocol::{FrameState, RawEvent, FRAME_COMPLETE, FRAME_PARTIAL};
+use crate::protocol::{
+    FrameState, RawEvent, FLAG_NO_LOST_EVENTS, FRAME_CAPTURING, FRAME_COMPLETE, FRAME_LOST_EVENTS,
+    FRAME_NEW, FRAME_PARTIAL,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReplayError {
@@ -17,6 +20,7 @@ pub struct ReplayFrame<const MAX_EVENTS: usize> {
     pub state: FrameState,
     pub events: [RawEvent; MAX_EVENTS],
     pub event_count: usize,
+    pub sequence_gaps: u32,
 }
 
 impl<const MAX_EVENTS: usize> ReplayFrame<MAX_EVENTS> {
@@ -24,7 +28,7 @@ impl<const MAX_EVENTS: usize> ReplayFrame<MAX_EVENTS> {
         Self {
             state: FrameState {
                 frame_id,
-                capture_state: crate::protocol::FRAME_NEW,
+                capture_state: FRAME_NEW,
                 ..FrameState::default()
             },
             events: [RawEvent {
@@ -36,6 +40,7 @@ impl<const MAX_EVENTS: usize> ReplayFrame<MAX_EVENTS> {
                 timestamp_us: 0,
             }; MAX_EVENTS],
             event_count: 0,
+            sequence_gaps: 0,
         }
     }
 
@@ -50,13 +55,18 @@ impl<const MAX_EVENTS: usize> ReplayFrame<MAX_EVENTS> {
             if event.sequence <= previous.sequence {
                 return Err(ReplayError::InvalidSequence);
             }
+            if event.sequence != previous.sequence.wrapping_add(1) {
+                self.sequence_gaps = self.sequence_gaps.saturating_add(1);
+                self.state.capture_state = FRAME_LOST_EVENTS;
+                self.state.integrity_flags &= !FLAG_NO_LOST_EVENTS;
+            }
         }
         self.events[self.event_count] = event;
         self.event_count += 1;
         self.state.last_sequence = event.sequence;
         if self.event_count == 1 {
             self.state.first_sequence = event.sequence;
-            self.state.capture_state = crate::protocol::FRAME_CAPTURING;
+            self.state.capture_state = FRAME_CAPTURING;
         }
         Ok(())
     }
@@ -67,8 +77,16 @@ impl<const MAX_EVENTS: usize> ReplayFrame<MAX_EVENTS> {
     }
 
     pub fn mark_complete(&mut self, integrity_flags: u32) {
-        self.state.capture_state = FRAME_COMPLETE;
-        self.state.integrity_flags = integrity_flags;
+        self.state.integrity_flags = if self.sequence_gaps == 0 {
+            integrity_flags
+        } else {
+            integrity_flags & !FLAG_NO_LOST_EVENTS
+        };
+        self.state.capture_state = if self.sequence_gaps == 0 {
+            FRAME_COMPLETE
+        } else {
+            FRAME_LOST_EVENTS
+        };
     }
 
     pub fn encode<const BYTES: usize>(
@@ -84,6 +102,7 @@ impl<const MAX_EVENTS: usize> ReplayFrame<MAX_EVENTS> {
         output.write_u32(self.state.capture_state)?;
         output.write_u32(self.state.integrity_flags)?;
         output.write_u32(self.state.fallback_code)?;
+        output.write_u32(self.sequence_gaps)?;
         output.write_u32(self.event_count as u32)?;
         for event in &self.events[..self.event_count] {
             output.write_u32(event.sequence)?;
@@ -107,14 +126,14 @@ impl<const MAX_EVENTS: usize> ReplayFrame<MAX_EVENTS> {
     }
 
     pub fn event(&self, index: usize) -> Option<RawEvent> {
-        self.events.get(index).copied()
+        (index < self.event_count).then(|| self.events[index])
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::protocol::{RawEvent, FLAG_NO_LOST_EVENTS};
+    use crate::protocol::RawEvent;
 
     fn event(frame_id: u32, sequence: u32) -> RawEvent {
         RawEvent { frame_id, sequence, ..RawEvent::default() }
@@ -127,6 +146,19 @@ mod tests {
         assert!(frame.push_event(event(7, 11)).is_ok());
         assert_eq!(frame.len(), 2);
         assert_eq!(frame.event(1).unwrap().sequence, 11);
+        assert!(frame.event(2).is_none());
+    }
+
+    #[test]
+    fn replay_marks_sequence_gaps_as_lost_events() {
+        let mut frame = ReplayFrame::<3>::new(7);
+        assert!(frame.push_event(event(7, 10)).is_ok());
+        assert!(frame.push_event(event(7, 12)).is_ok());
+        assert_eq!(frame.sequence_gaps, 1);
+        assert_eq!(frame.state.capture_state, FRAME_LOST_EVENTS);
+        frame.mark_complete(FLAG_NO_LOST_EVENTS);
+        assert_eq!(frame.state.capture_state, FRAME_LOST_EVENTS);
+        assert_eq!(frame.state.integrity_flags & FLAG_NO_LOST_EVENTS, 0);
     }
 
     #[test]
@@ -152,7 +184,7 @@ mod tests {
         assert!(frame.push_event(event(7, 1)).is_ok());
         assert_eq!(frame.push_event(event(7, 2)), Err(ReplayError::EventCapacity));
     }
-}
+
     #[test]
     fn replay_can_encode_deterministically() {
         let mut frame = ReplayFrame::<1>::new(7);
@@ -162,4 +194,4 @@ mod tests {
         assert_eq!(&writer.as_slice()[..4], &crate::protocol::MAGIC.to_le_bytes());
         assert_eq!(writer.as_slice()[4..6], crate::protocol::PROTOCOL_MAJOR.to_le_bytes());
     }
-
+}
