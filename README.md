@@ -18,6 +18,7 @@ La meta inicial no es reemplazar Adrenaline ni portar PPSSPP completo. La meta e
 - Auditorías de NativeRes completadas: protocolo, captura, Vita/GXM, replay y toolchain.
 - Núcleo portátil inicial creado para protocolo, memoria, VRAM, logs y replay sintético.
 - Perfiles y matriz de compatibilidad preparados.
+- Importador reproducible de NativeRes preparado, pero todavía no ejecutado en la laptop.
 - Sin integración PSPemu/GXM en este repositorio todavía.
 - Sin plugin PSP/Vita ejecutable de PSP2XVita todavía.
 - Sin GitHub Actions por ahora: el trabajo inicial será local y reproducible.
@@ -33,14 +34,15 @@ Más detalles: [MVP 01 — primer juego a resolución nativa](docs/MVP_01_PRIMER
 ## Ruta de desarrollo
 
 1. Auditar y congelar una base funcional de NativeRes.
-2. Confirmar compilación local y funcionamiento sin modificaciones.
-3. Integrar gradualmente los plugins PSP/Vita y revalidar hooks contra Adrenaline 8.1.
-4. Crear modo de observación segura y logs.
-5. Crear un homebrew PSP de pruebas para comandos GE controlados.
-6. Implementar captura y replay.
-7. Mejorar progresivamente el renderer GXM.
-8. Añadir perfiles por juego y fallback automático.
-9. Incorporar filtros después de estabilizar la resolución nativa.
+2. Preparar localmente el snapshot exacto dentro de `integrations/nativeres/`.
+3. Confirmar compilación local y funcionamiento sin modificaciones.
+4. Integrar gradualmente los plugins PSP/Vita y revalidar hooks contra Adrenaline 8.1.
+5. Crear modo de observación segura y logs.
+6. Crear un homebrew PSP de pruebas para comandos GE controlados.
+7. Implementar captura y replay.
+8. Mejorar progresivamente el renderer GXM.
+9. Añadir perfiles por juego y fallback automático.
+10. Incorporar filtros después de estabilizar la resolución nativa.
 
 La secuencia de build y validación está documentada en [Grupo E — build reproducible y toolchain](docs/AUDITORIA_NATIVERES_GRUPO_E_01_BUILD_TOOLCHAIN.md).
 
@@ -48,6 +50,7 @@ La secuencia de build y validación está documentada en [Grupo E — build repr
 
 - [Auditoría de integración — estado real](docs/AUDITORIA_INTEGRACION_01_ESTADO_REAL.md)
 - [Dependencias y perfiles de build](docs/AUDITORIA_INTEGRACION_02_DEPENDENCIAS_BUILD.md)
+- [Preparación reproducible de NativeRes](docs/INTEGRACION_03_PREPARAR_BASE.md)
 - [Manifiesto de archivos NativeRes congelados](docs/MANIFIESTO_INTEGRACION_01_NATIVERES.md)
 - [Decisión de usar NativeRes como base funcional](docs/DECISION_02_BASE_FUNCIONAL_NATIVERES.md)
 - [Matriz inicial de compatibilidad](docs/MATRIZ_COMPATIBILIDAD_01_NATIVERES.md)
@@ -64,15 +67,16 @@ La secuencia de build y validación está documentada en [Grupo E — build repr
 ## Estructura actual y prevista
 
 ```text
-core/          Núcleo portátil de contratos, memoria, logs y replay sintético
-psp/           Previsto: hooks y captura dentro de PSPemu
-vita/          Previsto: renderer GXM y presentación
-replay/        Previsto: capturas y reproducción de frames
-game_profiles/ Reglas específicas por juego
-filters/       Previsto: postprocesado opcional
-tests/         Previsto: pruebas unitarias y escenas controladas
-tools/         Previsto: decodificación de logs y métricas
-docs/          Arquitectura, decisiones, auditorías y compatibilidad
+core/                    Núcleo portátil de contratos y replay sintético
+integrations/nativeres/  Snapshot NativeRes auditado, separado durante la validación
+psp/                     Previsto: hooks y captura dentro de PSPemu
+vita/                    Previsto: renderer GXM y presentación
+replay/                  Previsto: capturas y reproducción de frames
+game_profiles/           Reglas específicas por juego
+filters/                 Previsto: postprocesado opcional
+tests/                   Previsto: pruebas unitarias y escenas controladas
+tools/                   Previsto: decodificación de logs y métricas
+docs/                    Arquitectura, decisiones, auditorías y compatibilidad
 ```
 
 ## Licencia
@@ -81,4 +85,4 @@ GPL-3.0-or-later. Las partes tomadas de otros proyectos conservarán sus avisos 
 
 ## Estado del proyecto
 
-La investigación inicial, la revisión de actualizaciones y la auditoría de la base NativeRes están documentadas. El laboratorio portátil ya comenzó, pero todavía no se afirma que exista una integración Vita funcional. El siguiente paso es integrar la base NativeRes compilable, conservar su comportamiento y añadir PSP2XVita por capas.
+La investigación inicial, la revisión de actualizaciones y la auditoría de la base NativeRes están documentadas. El laboratorio portátil ya comenzó y el importador reproducible está preparado. Todavía no se afirma que exista una integración Vita funcional; el siguiente paso es preparar y compilar localmente el snapshot auditado, conservando su comportamiento antes de añadir PSP2XVita por capas.
