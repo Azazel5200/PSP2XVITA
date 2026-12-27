@@ -5,11 +5,12 @@
 
 ## Secuencia
 
-Después de preparar y verificar el snapshot:
+Los scripts resuelven la raíz del repositorio por su propia ubicación. Por eso se puede verificar desde la raíz y luego entrar al snapshot:
 
 ```bash
+sh scripts/prepare-nativeres-base.sh
+sh scripts/verify-nativeres-base.sh
 cd integrations/nativeres
-sh ../scripts/verify-nativeres-base.sh
 docker build -t nativeres-sdk docker
 docker run --rm -v "$PWD:/src" -w /src nativeres-sdk bash -lc "sh scripts/build.sh"
 ```
@@ -17,11 +18,14 @@ docker run --rm -v "$PWD:/src" -w /src nativeres-sdk bash -lc "sh scripts/build.
 En PowerShell:
 
 ```powershell
+sh scripts/prepare-nativeres-base.sh
+sh scripts/verify-nativeres-base.sh
 Set-Location integrations/nativeres
-sh ../scripts/verify-nativeres-base.sh
 docker build -t nativeres-sdk .\docker
 docker run --rm -v "${PWD.Path}:/src" -w /src nativeres-sdk bash -lc "sh scripts/build.sh"
 ```
+
+También se puede ejecutar el verificador desde cualquier subcarpeta usando su ruta, porque ya no depende del directorio actual.
 
 ## Qué debe ocurrir
 
@@ -74,4 +78,3 @@ No instalar el plugin en la Vita después de una compilación aislada. Primero d
 - artefactos PSP/Vita;
 - advertencias;
 - fallos y correcciones.
-
