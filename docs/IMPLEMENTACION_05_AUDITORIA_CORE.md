@@ -71,7 +71,16 @@ Archivo: `core/src/vram.rs`
 Decisión: la copia VRAM debe ser explícita y verificable; unir regiones será
 una decisión posterior de la capa de captura, no una suposición del núcleo.
 
-### 5. Configuración
+### 5. Lector little-endian
+
+Archivo: `core/src/serialization.rs`
+
+- Se añadió `Reader`, sin heap y con límites estrictos.
+- `read_u16`, `read_u32` y `read_u64` leen little-endian.
+- Una entrada truncada devuelve `DecodeError::Truncated` y no avanza la posición.
+- Esto prepara la lectura de dumps de replay y exportaciones del anillo de logs.
+
+### 6. Configuración
 
 Archivo: `core/src/config.rs`
 
@@ -102,3 +111,5 @@ máquina de desarrollo, y recién después conectar captura real.
   replay con pérdida de eventos y pruebas corregidas.
 - `1a3dcfb327cbe7adca073d6d70801efd5897fc841cdaf8e80acf597fb008dd7c` —
   simplificación segura del parser de configuración.
+- `0c5a747f8955fe748ad6fcf1d3f05d8ebea5315bffc29c6d6b04ac108ad67f5a` —
+  lector little-endian acotado.
