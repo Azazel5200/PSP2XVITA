@@ -1,3 +1,4 @@
+pub mod config;
 #![no_std]
 
 pub mod logging;
