@@ -161,9 +161,12 @@ impl BridgeObserver {
         if let Some(previous) = self.last_sequence {
             let expected = previous.wrapping_add(1);
             if event.sequence != expected {
-                self.lost_events = self
-                    .lost_events
-                    .saturating_add(event.sequence.wrapping_sub(expected));
+                // NativeRes sequences wrap at u32. A small positive
+                // delta is a real gap; a huge wrapped delta is an old/stale
+                // event and is bounded to one diagnostic loss.
+                let gap = event.sequence.wrapping_sub(expected);
+                let missed = if gap <= 0x7FFF_FFFF { gap } else { 1 };
+                self.lost_events = self.lost_events.saturating_add(missed);
                 self.last_sequence = Some(event.sequence);
                 return self.result(DiagnosticCode::RingGap, event.sequence);
             }
@@ -267,6 +270,18 @@ mod tests {
 
         observer.observe(event(7, 10, 1));
         let result = observer.observe(event(7, 12, 1));
+
+        assert_eq!(result.code, DiagnosticCode::RingGap);
+        assert_eq!(result.lost_events, 1);
+        assert_eq!(observer.lost_events(), 1);
+    }
+
+    #[test]
+    fn bounds_an_old_sequence_as_one_loss() {
+        let mut observer = BridgeObserver::new();
+
+        observer.observe(event(7, 20, 1));
+        let result = observer.observe(event(7, 19, 1));
 
         assert_eq!(result.code, DiagnosticCode::RingGap);
         assert_eq!(result.lost_events, 1);
