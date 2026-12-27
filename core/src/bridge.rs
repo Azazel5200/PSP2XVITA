@@ -1,0 +1,316 @@
+//! Portable observation bridge between NativeRes and PSP2XVita.
+//!
+//! This module deliberately has no Vita/GXM dependency. It is the first
+//! control-plane component: it consumes stable event snapshots, detects
+//! session changes and ring gaps, and exposes bounded diagnostics.
+
+#![allow(dead_code)]
+
+/// NativeRes event type for sceDisplaySetFrameBuf.
+pub const EVENT_FRAMEBUFFER_FLIP: u32 = 4;
+
+/// Bounded diagnostic codes shared by replay and the future Vita adapter.
+#[repr(u16)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DiagnosticCode {
+    #[default]
+    None = 0,
+    Observed = 1,
+    SessionChanged = 2,
+    RingGap = 3,
+    FrameBoundary = 4,
+    VramPending = 5,
+    VramTimeout = 6,
+    GpuLate = 7,
+    SonyFallback = 8,
+    ExtensionDisabled = 9,
+}
+
+/// Action returned to the adapter caller. These actions are descriptive in
+/// the observation MVP; they do not change PSP or Vita execution.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BridgeAction {
+    #[default]
+    Observed = 0,
+    ProfileApplied = 1,
+    ExtensionDisabled = 2,
+    FallbackRequested = 3,
+    DiagnosticOnly = 4,
+}
+
+/// A stable, pointer-free event view. The NativeRes-specific reader will
+/// create this value later from RawEvent/RingHeader.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct EventSnapshot {
+    pub session: u32,
+    pub sequence: u32,
+    pub event_type: u32,
+    pub args: [u32; 4],
+    pub psp_time_us: u32,
+}
+
+/// A stable, pointer-free frame/capture view.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CaptureSnapshot {
+    pub session: u32,
+    pub frame: u32,
+    pub events_seen: u32,
+    pub lost_events: u32,
+    pub vram_generation: u32,
+    pub vram_copied_generation: u32,
+    pub capture_us: u32,
+    pub gpu_us: u32,
+    pub fallback_code: u16,
+}
+
+/// Result of observing one event.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Observation {
+    pub code: DiagnosticCode,
+    pub action: BridgeAction,
+    pub session: u32,
+    pub frame: u32,
+    pub sequence: u32,
+    pub lost_events: u32,
+}
+
+/// Bounded state for one running session. No allocation and no locks.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BridgeObserver {
+    session: u32,
+    frame: u32,
+    events_seen: u32,
+    lost_events: u32,
+    last_sequence: Option<u32>,
+    active: bool,
+}
+
+impl BridgeObserver {
+    pub const fn new() -> Self {
+        Self {
+            session: 0,
+            frame: 0,
+            events_seen: 0,
+            lost_events: 0,
+            last_sequence: None,
+            active: true,
+        }
+    }
+
+    pub const fn disabled() -> Self {
+        Self {
+            session: 0,
+            frame: 0,
+            events_seen: 0,
+            lost_events: 0,
+            last_sequence: None,
+            active: false,
+        }
+    }
+
+    pub const fn is_active(&self) -> bool {
+        self.active
+    }
+
+    pub const fn session(&self) -> u32 {
+        self.session
+    }
+
+    pub const fn frame(&self) -> u32 {
+        self.frame
+    }
+
+    pub const fn events_seen(&self) -> u32 {
+        self.events_seen
+    }
+
+    pub const fn lost_events(&self) -> u32 {
+        self.lost_events
+    }
+
+    pub fn observe(&mut self, event: EventSnapshot) -> Observation {
+        if !self.active {
+            return Observation {
+                code: DiagnosticCode::ExtensionDisabled,
+                action: BridgeAction::ExtensionDisabled,
+                session: self.session,
+                frame: self.frame,
+                sequence: event.sequence,
+                lost_events: self.lost_events,
+            };
+        }
+
+        self.events_seen = self.events_seen.saturating_add(1);
+
+        if self.session != 0 && event.session != self.session {
+            self.session = event.session;
+            self.frame = 0;
+            self.last_sequence = Some(event.sequence);
+            return self.result(DiagnosticCode::SessionChanged, event.sequence);
+        }
+
+        if self.session == 0 {
+            self.session = event.session;
+        }
+
+        if let Some(previous) = self.last_sequence {
+            let expected = previous.wrapping_add(1);
+            if event.sequence != expected {
+                self.lost_events = self
+                    .lost_events
+                    .saturating_add(event.sequence.wrapping_sub(expected));
+                self.last_sequence = Some(event.sequence);
+                return self.result(DiagnosticCode::RingGap, event.sequence);
+            }
+        }
+
+        self.last_sequence = Some(event.sequence);
+
+        if event.event_type == EVENT_FRAMEBUFFER_FLIP {
+            self.frame = self.frame.saturating_add(1);
+            self.result(DiagnosticCode::FrameBoundary, event.sequence)
+        } else {
+            self.result(DiagnosticCode::Observed, event.sequence)
+        }
+    }
+
+    pub fn observe_capture(&self, capture: CaptureSnapshot) -> Observation {
+        if !self.active {
+            return Observation {
+                code: DiagnosticCode::ExtensionDisabled,
+                action: BridgeAction::ExtensionDisabled,
+                session: capture.session,
+                frame: capture.frame,
+                sequence: 0,
+                lost_events: capture.lost_events,
+            };
+        }
+
+        let code = if capture.fallback_code != 0 {
+            DiagnosticCode::SonyFallback
+        } else if capture.vram_generation != capture.vram_copied_generation {
+            DiagnosticCode::VramPending
+        } else {
+            DiagnosticCode::Observed
+        };
+
+        let action = match code {
+            DiagnosticCode::SonyFallback => BridgeAction::FallbackRequested,
+            _ => BridgeAction::DiagnosticOnly,
+        };
+
+        Observation {
+            code,
+            action,
+            session: capture.session,
+            frame: capture.frame,
+            sequence: 0,
+            lost_events: capture.lost_events,
+        }
+    }
+
+    fn result(&self, code: DiagnosticCode, sequence: u32) -> Observation {
+        Observation {
+            code,
+            action: match code {
+                DiagnosticCode::SessionChanged
+                | DiagnosticCode::RingGap
+                | DiagnosticCode::FrameBoundary => BridgeAction::DiagnosticOnly,
+                _ => BridgeAction::Observed,
+            },
+            session: self.session,
+            frame: self.frame,
+            sequence,
+            lost_events: self.lost_events,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn event(session: u32, sequence: u32, event_type: u32) -> EventSnapshot {
+        EventSnapshot {
+            session,
+            sequence,
+            event_type,
+            ..EventSnapshot::default()
+        }
+    }
+
+    #[test]
+    fn observes_events_and_counts_frame_boundaries() {
+        let mut observer = BridgeObserver::new();
+
+        assert_eq!(
+            observer.observe(event(7, 1, 1)).code,
+            DiagnosticCode::Observed
+        );
+        assert_eq!(
+            observer.observe(event(7, 2, EVENT_FRAMEBUFFER_FLIP)).code,
+            DiagnosticCode::FrameBoundary
+        );
+        assert_eq!(observer.frame(), 1);
+        assert_eq!(observer.events_seen(), 2);
+        assert_eq!(observer.lost_events(), 0);
+    }
+
+    #[test]
+    fn reports_ring_gap_without_panicking() {
+        let mut observer = BridgeObserver::new();
+
+        observer.observe(event(7, 10, 1));
+        let result = observer.observe(event(7, 12, 1));
+
+        assert_eq!(result.code, DiagnosticCode::RingGap);
+        assert_eq!(result.lost_events, 1);
+        assert_eq!(observer.lost_events(), 1);
+    }
+
+    #[test]
+    fn starts_new_session_at_zero_frame() {
+        let mut observer = BridgeObserver::new();
+
+        observer.observe(event(7, 1, EVENT_FRAMEBUFFER_FLIP));
+        let result = observer.observe(event(8, 1, 1));
+
+        assert_eq!(result.code, DiagnosticCode::SessionChanged);
+        assert_eq!(observer.session(), 8);
+        assert_eq!(observer.frame(), 0);
+    }
+
+    #[test]
+    fn capture_reports_vram_pending_and_fallback() {
+        let observer = BridgeObserver::new();
+
+        let pending = observer.observe_capture(CaptureSnapshot {
+            vram_generation: 4,
+            vram_copied_generation: 3,
+            ..CaptureSnapshot::default()
+        });
+        assert_eq!(pending.code, DiagnosticCode::VramPending);
+
+        let fallback = observer.observe_capture(CaptureSnapshot {
+            fallback_code: 1,
+            ..CaptureSnapshot::default()
+        });
+        assert_eq!(fallback.code, DiagnosticCode::SonyFallback);
+        assert_eq!(fallback.action, BridgeAction::FallbackRequested);
+    }
+
+    #[test]
+    fn disabled_observer_is_non_intrusive() {
+        let mut observer = BridgeObserver::disabled();
+        let result = observer.observe(event(7, 1, 1));
+
+        assert_eq!(result.code, DiagnosticCode::ExtensionDisabled);
+        assert_eq!(result.action, BridgeAction::ExtensionDisabled);
+        assert_eq!(observer.events_seen(), 0);
+    }
+}
