@@ -1,5 +1,6 @@
 #![no_std]
 
+pub mod bridge;
 pub mod config;
 pub mod logging;
 pub mod memory;
