@@ -1,8 +1,18 @@
 #!/bin/sh
 set -eu
 
-DESTINATION="${NATIVERES_DEST:-integrations/nativeres}"
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+PROJECT_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 EXPECTED_COMMIT="944e556cea317bf112043ba3bf8bc06460647f9b"
+
+if [ -n "${NATIVERES_DEST:-}" ]; then
+  case "$NATIVERES_DEST" in
+    /*) DESTINATION="$NATIVERES_DEST" ;;
+    *) DESTINATION="$PROJECT_ROOT/$NATIVERES_DEST" ;;
+  esac
+else
+  DESTINATION="$PROJECT_ROOT/integrations/nativeres"
+fi
 
 if [ ! -f "$DESTINATION/SOURCE_COMMIT" ]; then
   echo "No existe $DESTINATION/SOURCE_COMMIT. Ejecuta primero prepare-nativeres-base.sh." >&2
