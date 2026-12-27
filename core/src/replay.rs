@@ -153,3 +153,13 @@ mod tests {
         assert_eq!(frame.push_event(event(7, 2)), Err(ReplayError::EventCapacity));
     }
 }
+    #[test]
+    fn replay_can_encode_deterministically() {
+        let mut frame = ReplayFrame::<1>::new(7);
+        frame.push_event(event(7, 10)).unwrap();
+        let mut writer = crate::serialization::Writer::<128>::new();
+        frame.encode(&mut writer).unwrap();
+        assert_eq!(&writer.as_slice()[..4], &crate::protocol::MAGIC.to_le_bytes());
+        assert_eq!(writer.as_slice()[4..6], crate::protocol::PROTOCOL_MAJOR.to_le_bytes());
+    }
+
