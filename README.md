@@ -44,13 +44,14 @@ Más detalles: [MVP 01 — primer juego a resolución nativa](docs/MVP_01_PRIMER
 9. Añadir perfiles por juego y fallback automático.
 10. Incorporar filtros después de estabilizar la resolución nativa.
 
-La secuencia de build y validación está documentada en [Grupo E — build reproducible y toolchain](docs/AUDITORIA_NATIVERES_GRUPO_E_01_BUILD_TOOLCHAIN.md).
+La secuencia de build y validación está documentada en [Grupo E — build reproducible y toolchain](docs/AUDITORIA_NATIVERES_GRUPO_E_01_BUILD_TOOLCHAIN.md), y el primer build local en [Integración 04](docs/INTEGRACION_04_PRIMER_BUILD_LOCAL.md).
 
 ## Documentación técnica destacada
 
 - [Auditoría de integración — estado real](docs/AUDITORIA_INTEGRACION_01_ESTADO_REAL.md)
 - [Dependencias y perfiles de build](docs/AUDITORIA_INTEGRACION_02_DEPENDENCIAS_BUILD.md)
 - [Preparación reproducible de NativeRes](docs/INTEGRACION_03_PREPARAR_BASE.md)
+- [Primer build local](docs/INTEGRACION_04_PRIMER_BUILD_LOCAL.md)
 - [Manifiesto de archivos NativeRes congelados](docs/MANIFIESTO_INTEGRACION_01_NATIVERES.md)
 - [Decisión de usar NativeRes como base funcional](docs/DECISION_02_BASE_FUNCIONAL_NATIVERES.md)
 - [Matriz inicial de compatibilidad](docs/MATRIZ_COMPATIBILIDAD_01_NATIVERES.md)
