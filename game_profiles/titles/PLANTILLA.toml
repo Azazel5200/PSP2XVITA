@@ -1,0 +1,49 @@
+# Copiar este archivo usando el Title ID real.
+# No activar hasta tener evidencia reproducible.
+
+title_id = "TITLE_ID"
+name = "Nombre del juego"
+region = "UNKNOWN"
+version = "UNKNOWN"
+enabled = false
+status = "experimental"
+
+[problem]
+code = "UNCLASSIFIED"
+summary = "Describir el síntoma"
+first_seen = "YYYY-MM-DD"
+
+[renderer]
+mode = "common"
+scale = 2.0
+scene_split = false
+
+[vram]
+lookahead_blocks = 0
+recent_frames = 2
+wait_us = 5000
+
+[textures]
+filter = "original"
+invalidate_on_write = true
+framebuffer_aliasing = false
+
+[workers]
+recorder = true
+copier = true
+texture_worker = true
+affinity_mask = 7
+
+[fallback]
+on_missing_vram = "original_framebuffer"
+on_gpu_late = "last_valid_frame"
+on_lost_events = "disable_renderer"
+
+[logging]
+level = "diagnostic"
+trace_frames = 0
+
+[evidence]
+document = "../evidence/TITLE_ID.md"
+benchmark = "PENDING"
+replay = "PENDING"
