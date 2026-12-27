@@ -8,7 +8,10 @@ pub trait PspMemory {
 
     fn read_bytes(&self, address: u32, output: &mut [u8]) -> bool {
         for (index, byte) in output.iter_mut().enumerate() {
-            let Some(value) = self.read_byte(address.wrapping_add(index as u32)) else {
+            let Some(address) = address.checked_add(index as u32) else {
+                return false;
+            };
+            let Some(value) = self.read_byte(address) else {
                 return false;
             };
             *byte = value;
@@ -50,6 +53,14 @@ impl PspMemory for SliceMemory<'_> {
 mod tests {
     use super::*;
 
+    struct AnyAddressMemory;
+
+    impl PspMemory for AnyAddressMemory {
+        fn read_u32(&self, _address: u32) -> Option<u32> {
+            Some(u32::MAX)
+        }
+    }
+
     #[test]
     fn slice_memory_reads_aligned_words() {
         let memory = SliceMemory::new(0x1000, &[1, 2, 3, 4]);
@@ -68,5 +79,12 @@ mod tests {
         let mut out = [0; 2];
         assert!(memory.read_bytes(0x1001, &mut out));
         assert_eq!(out, [2, 3]);
+    }
+
+    #[test]
+    fn byte_reads_reject_address_overflow() {
+        let memory = AnyAddressMemory;
+        let mut out = [0; 2];
+        assert!(!memory.read_bytes(u32::MAX, &mut out));
     }
 }
