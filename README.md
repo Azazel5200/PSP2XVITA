@@ -18,7 +18,8 @@ La meta inicial no es reemplazar Adrenaline ni portar PPSSPP completo. La meta e
 - Repositorio creado.
 - Revisión de actualizaciones de NativeRes, Adrenaline, GePatch y GePatch Ultra registrada.
 - Auditoría estática de la base congelada en preparación.
-- Sin código de ejecución integrado todavía.
+- Núcleo portátil inicial creado: protocolo PSP-Vita y ring de logs.
+- Sin integración PSPemu/GXM todavía.
 - Sin GitHub Actions por ahora: el trabajo inicial será local y reproducible.
 
 ## Primer objetivo verificable
@@ -68,4 +69,4 @@ GPL-3.0-or-later. Las partes tomadas de otros proyectos conservarán sus avisos 
 
 ## Estado del proyecto
 
-La investigación inicial y la revisión de actualizaciones están documentadas. La implementación todavía no se ha iniciado; el siguiente paso es auditar la base congelada módulo por módulo y convertir los riesgos en pruebas verificables.
+La investigación inicial y la revisión de actualizaciones están documentadas. La implementación inicial del núcleo portátil ya comenzó. El siguiente paso es validar sus estructuras y preparar la integración de captura sin activar todavía el renderer GXM.
