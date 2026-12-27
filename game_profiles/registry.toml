@@ -9,4 +9,8 @@ file = "titles/PLANTILLA.toml"
 status = "disabled"
 reason = "Plantilla; no es un perfil real"
 
-# Los perfiles validados se añadirán aquí después de contar con logs y replay.
+[[profiles]]
+title_id = "ULES00581"
+file = "titles/ULES00581.toml"
+status = "experimental"
+reason = "Primer objetivo: validar captura y render dual a 960x544; todavía sin logs propios"
