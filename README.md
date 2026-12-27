@@ -10,17 +10,19 @@ La meta inicial no es reemplazar Adrenaline ni portar PPSSPP completo. La meta e
 
 ## Estado actual
 
-**Fase 0 — Preparación y auditoría**
+**Fase 0 — Investigación, auditoría y laboratorio portátil**
 
 - Investigación técnica base completada.
 - NativeRes seleccionado como base funcional de referencia.
 - Adrenaline 8.1 definido como objetivo de compatibilidad.
-- Repositorio creado.
-- Revisión de actualizaciones de NativeRes, Adrenaline, GePatch y GePatch Ultra registrada.
-- Auditoría estática de la base congelada en preparación.
-- Núcleo portátil inicial creado: protocolo PSP-Vita y ring de logs.
-- Sin integración PSPemu/GXM todavía.
+- Auditorías de NativeRes completadas: protocolo, captura, Vita/GXM, replay y toolchain.
+- Núcleo portátil inicial creado para protocolo, memoria, VRAM, logs y replay sintético.
+- Perfiles y matriz de compatibilidad preparados.
+- Sin integración PSPemu/GXM en este repositorio todavía.
+- Sin plugin PSP/Vita ejecutable de PSP2XVita todavía.
 - Sin GitHub Actions por ahora: el trabajo inicial será local y reproducible.
+
+La diferencia entre documentación, laboratorio portátil e integración real está registrada en [Auditoría de integración — estado real](docs/AUDITORIA_INTEGRACION_01_ESTADO_REAL.md).
 
 ## Primer objetivo verificable
 
@@ -32,13 +34,15 @@ Más detalles: [MVP 01 — primer juego a resolución nativa](docs/MVP_01_PRIMER
 
 1. Auditar y congelar una base funcional de NativeRes.
 2. Confirmar compilación local y funcionamiento sin modificaciones.
-3. Revalidar hooks contra Adrenaline 8.1.
+3. Integrar gradualmente los plugins PSP/Vita y revalidar hooks contra Adrenaline 8.1.
 4. Crear modo de observación segura y logs.
 5. Crear un homebrew PSP de pruebas para comandos GE controlados.
 6. Implementar captura y replay.
 7. Mejorar progresivamente el renderer GXM.
 8. Añadir perfiles por juego y fallback automático.
 9. Incorporar filtros después de estabilizar la resolución nativa.
+
+La secuencia de build y validación está documentada en [Grupo E — build reproducible y toolchain](docs/AUDITORIA_NATIVERES_GRUPO_E_01_BUILD_TOOLCHAIN.md).
 
 ## Principios
 
@@ -49,19 +53,19 @@ Más detalles: [MVP 01 — primer juego a resolución nativa](docs/MVP_01_PRIMER
 - Validar primero con pruebas controladas y después con juegos comerciales.
 - Usar GitHub Actions solo cuando aporte valor real; la compilación principal será local.
 
-## Estructura prevista
+## Estructura actual y prevista
 
-~~~text
-core/          Parser GE, estado, recursos y construcción de frames
-psp/           Hooks y captura dentro de PSPemu
-vita/          Renderer GXM y presentación
-replay/        Capturas y reproducción de frames
+```text
+core/          Núcleo portátil de contratos, memoria, logs y replay sintético
+psp/           Previsto: hooks y captura dentro de PSPemu
+vita/          Previsto: renderer GXM y presentación
+replay/        Previsto: capturas y reproducción de frames
 game_profiles/ Reglas específicas por juego
-filters/       Postprocesado opcional
-tests/         Pruebas unitarias y escenas controladas
-tools/         Decodificación de logs y métricas
-docs/          Arquitectura, decisiones y compatibilidad
-~~~
+filters/       Previsto: postprocesado opcional
+tests/         Previsto: pruebas unitarias y escenas controladas
+tools/         Previsto: decodificación de logs y métricas
+docs/          Arquitectura, decisiones, auditorías y compatibilidad
+```
 
 ## Licencia
 
@@ -69,4 +73,4 @@ GPL-3.0-or-later. Las partes tomadas de otros proyectos conservarán sus avisos 
 
 ## Estado del proyecto
 
-La investigación inicial y la revisión de actualizaciones están documentadas. La implementación inicial del núcleo portátil ya comenzó. El siguiente paso es validar sus estructuras y preparar la integración de captura sin activar todavía el renderer GXM.
+La investigación inicial, la revisión de actualizaciones y la auditoría de la base NativeRes están documentadas. El laboratorio portátil ya comenzó, pero todavía no se afirma que exista una integración Vita funcional. El siguiente paso es integrar la base NativeRes compilable, conservar su comportamiento y añadir PSP2XVita por capas.
