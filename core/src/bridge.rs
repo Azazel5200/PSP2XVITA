@@ -79,7 +79,7 @@ pub struct Observation {
 }
 
 /// Bounded state for one running session. No allocation and no locks.
-#[repr(C)]
+/// This is internal Rust state, not an FFI payload.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BridgeObserver {
     session: u32,
