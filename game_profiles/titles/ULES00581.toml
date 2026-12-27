@@ -1,0 +1,49 @@
+# Perfil inicial de investigación para MTX Mototrax
+# No activa cambios todavía.
+
+title_id = "ULES00581"
+name = "MTX Mototrax"
+region = "EU"
+version = "UNKNOWN"
+enabled = false
+status = "experimental"
+
+[problem]
+code = "BASELINE_NATIVE_RES"
+summary = "Primer juego objetivo para validar captura y render dual a 960x544"
+first_seen = "2026-12-27"
+
+[renderer]
+mode = "common"
+scale = 2.0
+scene_split = false
+
+[vram]
+lookahead_blocks = 128
+recent_frames = 2
+wait_us = 5000
+
+[textures]
+filter = "original"
+invalidate_on_write = true
+framebuffer_aliasing = "unknown"
+
+[workers]
+recorder = true
+copier = true
+texture_worker = true
+affinity_mask = 7
+
+[fallback]
+on_missing_vram = "original_framebuffer"
+on_gpu_late = "last_valid_frame"
+on_lost_events = "disable_renderer"
+
+[logging]
+level = "diagnostic"
+trace_frames = 0
+
+[evidence]
+document = "../evidence/ULES00581.md"
+benchmark = "PENDING"
+replay = "PENDING"
