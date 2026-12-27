@@ -10,12 +10,14 @@ La meta inicial no es reemplazar Adrenaline ni portar PPSSPP completo. La meta e
 
 ## Estado actual
 
-**Fase 0 — Preparación e investigación**
+**Fase 0 — Preparación y auditoría**
 
 - Investigación técnica base completada.
 - NativeRes seleccionado como base funcional de referencia.
 - Adrenaline 8.1 definido como objetivo de compatibilidad.
 - Repositorio creado.
+- Revisión de actualizaciones de NativeRes, Adrenaline, GePatch y GePatch Ultra registrada.
+- Auditoría estática de la base congelada en preparación.
 - Sin código de ejecución integrado todavía.
 - Sin GitHub Actions por ahora: el trabajo inicial será local y reproducible.
 
@@ -60,4 +62,4 @@ GPL-3.0-or-later. Las partes tomadas de otros proyectos conservarán sus avisos 
 
 ## Estado del proyecto
 
-Investigación completada. Implementación todavía no iniciada.
+La investigación inicial y la revisión de actualizaciones están documentadas. La implementación todavía no se ha iniciado; el siguiente paso es auditar la base congelada módulo por módulo y convertir los riesgos en pruebas verificables.
