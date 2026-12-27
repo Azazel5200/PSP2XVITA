@@ -1,0 +1,12 @@
+# Registro central de perfiles PSP2XVita
+# Un perfil experimental no se activa automáticamente.
+
+version = 1
+
+[[profiles]]
+title_id = "TEMPLATE"
+file = "titles/PLANTILLA.toml"
+status = "disabled"
+reason = "Plantilla; no es un perfil real"
+
+# Los perfiles validados se añadirán aquí después de contar con logs y replay.
