@@ -1,1 +1,63 @@
-# PSP2XVITA
+# PSP2XVita
+
+Proyecto para llevar los juegos de PSP a la resolución nativa de PS Vita (960x544), aprovechando Adrenaline, el hardware PSP integrado y la GPU de Vita.
+
+## Objetivo
+
+Construir una capa gráfica modular que conserve la ejecución PSP existente y permita reconstruir/renderizar la escena en la GPU Vita, con compatibilidad progresiva, registros abundantes y fallback seguro.
+
+La meta inicial no es reemplazar Adrenaline ni portar PPSSPP completo. La meta es observar, capturar, reproducir y mejorar gradualmente la ruta gráfica.
+
+## Estado actual
+
+**Fase 0 — Preparación e investigación**
+
+- Investigación técnica base completada.
+- NativeRes seleccionado como base funcional de referencia.
+- Adrenaline 8.1 definido como objetivo de compatibilidad.
+- Repositorio creado.
+- Sin código de ejecución integrado todavía.
+- Sin GitHub Actions por ahora: el trabajo inicial será local y reproducible.
+
+## Ruta de desarrollo
+
+1. Auditar y congelar una base funcional de NativeRes.
+2. Confirmar compilación local y funcionamiento sin modificaciones.
+3. Revalidar hooks contra Adrenaline 8.1.
+4. Crear modo de observación segura y logs.
+5. Crear un homebrew PSP de pruebas para comandos GE controlados.
+6. Implementar captura y replay.
+7. Mejorar progresivamente el renderer GXM.
+8. Añadir perfiles por juego y fallback automático.
+9. Incorporar filtros después de estabilizar la resolución nativa.
+
+## Principios
+
+- No tocar lo que ya funciona sin una prueba de regresión.
+- Mantener PSPemu y Adrenaline como ruta principal de ejecución.
+- Separar captura, parser, recursos, renderer, filtros y perfiles.
+- Registrar suficiente información para explicar cada fallo.
+- Validar primero con pruebas controladas y después con juegos comerciales.
+- Usar GitHub Actions solo cuando aporte valor real; la compilación principal será local.
+
+## Estructura prevista
+
+~~~text
+core/          Parser GE, estado, recursos y construcción de frames
+psp/           Hooks y captura dentro de PSPemu
+vita/          Renderer GXM y presentación
+replay/        Capturas y reproducción de frames
+game_profiles/ Reglas específicas por juego
+filters/       Postprocesado opcional
+tests/         Pruebas unitarias y escenas controladas
+tools/         Decodificación de logs y métricas
+docs/          Arquitectura, decisiones y compatibilidad
+~~~
+
+## Licencia
+
+GPL-3.0-or-later. Las partes tomadas de otros proyectos conservarán sus avisos y se revisarán antes de incorporarse.
+
+## Estado del proyecto
+
+Investigación completada. Implementación todavía no iniciada.
