@@ -14,6 +14,10 @@ impl Range {
         self.offset.checked_add(self.size)
     }
 
+    pub const fn valid(&self) -> bool {
+        self.size > 0 && self.end().is_some()
+    }
+
     pub const fn contains(&self, offset: u32, size: u32) -> bool {
         match (self.end(), offset.checked_add(size)) {
             (Some(end), Some(request_end)) => offset >= self.offset && request_end <= end,
@@ -55,7 +59,7 @@ impl<const MAX_RANGES: usize> Generation<MAX_RANGES> {
     }
 
     pub fn request(&mut self, number: u32, ranges: &[Range]) -> bool {
-        if ranges.len() > MAX_RANGES {
+        if ranges.len() > MAX_RANGES || ranges.iter().any(|range| !range.valid()) {
             return false;
         }
         self.number = number;
@@ -70,8 +74,11 @@ impl<const MAX_RANGES: usize> Generation<MAX_RANGES> {
     }
 
     pub fn is_ready(&self, wanted: Range) -> bool {
-        self.state == GenerationState::Ready
-            && self.ranges[..self.range_count].iter().any(|range| range.contains(wanted.offset, wanted.size))
+        wanted.valid()
+            && self.state == GenerationState::Ready
+            && self.ranges[..self.range_count]
+                .iter()
+                .any(|range| range.contains(wanted.offset, wanted.size))
     }
 }
 
@@ -88,9 +95,10 @@ mod tests {
     #[test]
     fn range_checks_overflow_and_containment() {
         let range = Range { offset: 1024, size: 1024 };
+        assert!(range.valid());
         assert!(range.contains(1024, 512));
         assert!(!range.contains(0, 1024));
-        assert!(!Range { offset: u32::MAX, size: 2 }.contains(u32::MAX, 1));
+        assert!(!Range { offset: u32::MAX, size: 2 }.valid());
     }
 
     #[test]
@@ -104,9 +112,20 @@ mod tests {
     }
 
     #[test]
-    fn generation_rejects_too_many_ranges() {
+    fn generation_rejects_too_many_or_invalid_ranges() {
         let mut generation = Generation::<1>::default();
-        let ranges = [Range::default(), Range::default()];
-        assert!(!generation.request(1, &ranges));
+        let too_many = [Range::default(), Range::default()];
+        assert!(!generation.request(1, &too_many));
+        assert!(!generation.request(2, &[Range::default()]));
+        assert!(!generation.request(3, &[Range { offset: u32::MAX, size: 2 }]));
+    }
+
+    #[test]
+    fn generation_does_not_accept_empty_wanted_range() {
+        let mut generation = Generation::<1>::default();
+        let range = Range { offset: 0, size: BLOCK_SIZE };
+        assert!(generation.request(1, &[range]));
+        generation.set_state(GenerationState::Ready);
+        assert!(!generation.is_ready(Range { offset: 0, size: 0 }));
     }
 }
