@@ -34,6 +34,7 @@ pub struct LogRing<const CAPACITY: usize> {
 
 impl<const CAPACITY: usize> LogRing<CAPACITY> {
     pub const fn new() -> Self {
+        assert!(CAPACITY > 0);
         Self {
             records: [LogRecord {
                 sequence: u32::MAX,
