@@ -83,14 +83,14 @@ aporte una capacidad que NativeRes no tenga.
 
 ## Licencia
 
-El repositorio NativeRes incluye GPL versión 3. Si PSP2XVita incorpora código
-derivado de NativeRes, deben conservarse los avisos de copyright, la licencia,
-los avisos de modificación y la oferta de código fuente correspondiente.
+El repositorio NativeRes incluye un archivo de licencia con el texto GPLv3 y
+sus Cargo.toml auditados declaran GPL-3.0-or-later para core, psp, vita,
+plugin, replay y shadercompiler. PSP2XVita también declara GPL-3.0-or-later.
 
-Antes de distribuir una versión combinada se debe revisar el metadato actual
-GPL-3.0-or-later de PSP2XVita. La opción prudente para una obra derivada que
-incluya código GPLv3 es publicar el conjunto bajo GPLv3, salvo que los
-titulares concedan una autorización distinta.
+Si PSP2XVita incorpora código derivado de NativeRes, deben conservarse los
+avisos de copyright, la licencia, los avisos de modificación y la oferta de
+código fuente correspondiente. Antes de distribuir una versión combinada se
+revisarán también las dependencias externas y los avisos de cada módulo.
 
 Esta nota es una decisión técnica de cumplimiento básico, no asesoría legal.
 
