@@ -83,6 +83,34 @@ const _: () = assert!(core::mem::size_of::<EventSnapshot>() == 32);
 const _: () = assert!(core::mem::size_of::<CaptureSnapshot>() == 36);
 const _: () = assert!(core::mem::size_of::<Observation>() == 20);
 
+impl Observation {
+    /// Converts the diagnostic into a fixed record. LogRing assigns its own
+    /// storage sequence; the event sequence is kept in value0.
+    pub const fn to_log_record(&self, timestamp_us: u64, module: u8) -> crate::logging::LogRecord {
+        let level = match self.code {
+            DiagnosticCode::FrameBoundary => crate::logging::Level::Frame,
+            DiagnosticCode::RingGap
+            | DiagnosticCode::VramPending
+            | DiagnosticCode::VramTimeout
+            | DiagnosticCode::GpuLate
+            | DiagnosticCode::SonyFallback => crate::logging::Level::Warn,
+            DiagnosticCode::Observed => crate::logging::Level::Trace,
+            _ => crate::logging::Level::Info,
+        };
+
+        crate::logging::LogRecord {
+            sequence: 0,
+            timestamp_us,
+            frame_id: self.frame,
+            level: level as u8,
+            module,
+            code: self.code as u16,
+            value0: self.sequence,
+            value1: self.lost_events,
+        }
+    }
+}
+
 /// Bounded state for one running session. No allocation and no locks.
 /// This is internal Rust state, not an FFI payload.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -242,6 +270,7 @@ impl BridgeObserver {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::logging::Level;
 
     fn event(session: u32, sequence: u32, event_type: u32) -> EventSnapshot {
         EventSnapshot {
@@ -250,6 +279,27 @@ mod tests {
             event_type,
             ..EventSnapshot::default()
         }
+    }
+
+    #[test]
+    fn converts_observation_to_fixed_log_record() {
+        let observation = Observation {
+            code: DiagnosticCode::RingGap,
+            action: BridgeAction::DiagnosticOnly,
+            session: 7,
+            frame: 3,
+            sequence: 12,
+            lost_events: 2,
+        };
+
+        let record = observation.to_log_record(1234, 9);
+        assert_eq!(record.timestamp_us, 1234);
+        assert_eq!(record.frame_id, 3);
+        assert_eq!(record.level, Level::Warn as u8);
+        assert_eq!(record.module, 9);
+        assert_eq!(record.code, DiagnosticCode::RingGap as u16);
+        assert_eq!(record.value0, 12);
+        assert_eq!(record.value1, 2);
     }
 
     #[test]
