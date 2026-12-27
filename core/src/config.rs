@@ -48,8 +48,10 @@ impl Options {
                     }
                 }
                 b"arm_clock_mhz" => {
-                    if matches!(parse_number(value), Some(111 | 166 | 222 | 266 | 333 | 444)) {
-                        options.arm_clock_mhz = parse_number(value).unwrap();
+                    if let Some(number) = parse_number(value) {
+                        if matches!(number, 111 | 166 | 222 | 266 | 333 | 444) {
+                            options.arm_clock_mhz = number;
+                        }
                     }
                 }
                 _ => {}
