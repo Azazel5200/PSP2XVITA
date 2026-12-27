@@ -21,6 +21,12 @@ La meta inicial no es reemplazar Adrenaline ni portar PPSSPP completo. La meta e
 - Sin código de ejecución integrado todavía.
 - Sin GitHub Actions por ahora: el trabajo inicial será local y reproducible.
 
+## Primer objetivo verificable
+
+El primer objetivo práctico es `MTX Mototrax` (`ULES00581`): reconstruir una escena real a 960x544 manteniendo sus 30 FPS nativos, con logs, replay y fallback. Se eligió porque NativeRes ya lo probó a 30/30 FPS y porque sus display lists cambian durante cada frame, lo que permite validar captura y VRAM de forma exigente.
+
+Más detalles: [MVP 01 — primer juego a resolución nativa](docs/MVP_01_PRIMER_JUEGO.md).
+
 ## Ruta de desarrollo
 
 1. Auditar y congelar una base funcional de NativeRes.
