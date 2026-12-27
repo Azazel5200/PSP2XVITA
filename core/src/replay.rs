@@ -71,6 +71,33 @@ impl<const MAX_EVENTS: usize> ReplayFrame<MAX_EVENTS> {
         self.state.integrity_flags = integrity_flags;
     }
 
+    pub fn encode<const BYTES: usize>(
+        &self,
+        output: &mut crate::serialization::Writer<BYTES>,
+    ) -> Result<(), crate::serialization::EncodeError> {
+        output.write_u32(crate::protocol::MAGIC)?;
+        output.write_u16(crate::protocol::PROTOCOL_MAJOR)?;
+        output.write_u16(crate::protocol::PROTOCOL_MINOR)?;
+        output.write_u32(self.state.frame_id)?;
+        output.write_u32(self.state.first_sequence)?;
+        output.write_u32(self.state.last_sequence)?;
+        output.write_u32(self.state.capture_state)?;
+        output.write_u32(self.state.integrity_flags)?;
+        output.write_u32(self.state.fallback_code)?;
+        output.write_u32(self.event_count as u32)?;
+        for event in &self.events[..self.event_count] {
+            output.write_u32(event.sequence)?;
+            output.write_u32(event.frame_id)?;
+            output.write_u32(event.event_type)?;
+            output.write_u32(event.flags)?;
+            for argument in event.args {
+                output.write_u32(argument)?;
+            }
+            output.write_u64(event.timestamp_us)?;
+        }
+        Ok(())
+    }
+
     pub const fn len(&self) -> usize {
         self.event_count
     }
