@@ -90,7 +90,7 @@ fn parse_number(input: &[u8]) -> Option<u32> {
         if !byte.is_ascii_digit() {
             return None;
         }
-        value = value.checked_mul(10)?.checked_add((byte - b'0') as u32)?;
+        value = value.checked_mul(10)?.checked_add((*byte - b'0') as u32)?;
     }
     Some(value)
 }
