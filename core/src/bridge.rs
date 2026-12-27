@@ -24,6 +24,9 @@ pub enum DiagnosticCode {
     GpuLate = 7,
     SonyFallback = 8,
     ExtensionDisabled = 9,
+    DuplicateEvent = 10,
+    StaleEvent = 11,
+    StaleCapture = 12,
 }
 
 /// Action returned to the adapter caller. These actions are descriptive in
@@ -113,7 +116,7 @@ impl Observation {
 
 /// Bounded state for one running session. No allocation and no locks.
 /// This is internal Rust state, not an FFI payload.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BridgeObserver {
     session: u32,
     frame: u32,
@@ -121,6 +124,10 @@ pub struct BridgeObserver {
     lost_events: u32,
     last_sequence: Option<u32>,
     active: bool,
+}
+
+impl Default for BridgeObserver {
+    fn default() -> Self { Self::new() }
 }
 
 impl BridgeObserver {
@@ -178,41 +185,37 @@ impl BridgeObserver {
             };
         }
 
-        self.events_seen = self.events_seen.saturating_add(1);
-
-        if self.session != 0 && event.session != self.session {
+        // The adapter must supply snapshots from the current validated header.
+        let changed = self.last_sequence.is_some() && event.session != self.session;
+        if changed || self.last_sequence.is_none() {
             self.session = event.session;
             self.frame = 0;
-            self.last_sequence = Some(event.sequence);
-            return self.result(DiagnosticCode::SessionChanged, event.sequence);
+            self.events_seen = 0;
+            self.lost_events = 0;
+            self.last_sequence = None;
         }
 
-        if self.session == 0 {
-            self.session = event.session;
-        }
-
+        let mut code = if changed { DiagnosticCode::SessionChanged } else { DiagnosticCode::Observed };
         if let Some(previous) = self.last_sequence {
-            let expected = previous.wrapping_add(1);
-            if event.sequence != expected {
-                // NativeRes sequences wrap at u32. A small positive
-                // delta is a real gap; a huge wrapped delta is an old/stale
-                // event and is bounded to one diagnostic loss.
-                let gap = event.sequence.wrapping_sub(expected);
-                let missed = if gap <= 0x7FFF_FFFF { gap } else { 1 };
-                self.lost_events = self.lost_events.saturating_add(missed);
-                self.last_sequence = Some(event.sequence);
-                return self.result(DiagnosticCode::RingGap, event.sequence);
+            match event.sequence.wrapping_sub(previous) {
+                0 => return self.result(DiagnosticCode::DuplicateEvent, event.sequence),
+                1 => {},
+                delta @ 2..=0x7FFF_FFFF => {
+                    self.lost_events = self.lost_events.saturating_add(delta - 1);
+                    code = DiagnosticCode::RingGap;
+                }
+                _ => return self.result(DiagnosticCode::StaleEvent, event.sequence),
             }
         }
-
         self.last_sequence = Some(event.sequence);
-
+        self.events_seen = self.events_seen.saturating_add(1);
         if event.event_type == EVENT_FRAMEBUFFER_FLIP {
             self.frame = self.frame.saturating_add(1);
-            self.result(DiagnosticCode::FrameBoundary, event.sequence)
-        } else {
-            self.result(DiagnosticCode::Observed, event.sequence)
+            if code == DiagnosticCode::Observed {
+                code = DiagnosticCode::FrameBoundary;
+            }
         }
+        self.result(code, event.sequence)
     }
 
     pub fn observe_capture(&self, capture: CaptureSnapshot) -> Observation {
@@ -227,7 +230,9 @@ impl BridgeObserver {
             };
         }
 
-        let code = if capture.fallback_code != 0 {
+        let code = if self.last_sequence.is_some() && capture.session != self.session {
+            DiagnosticCode::StaleCapture
+        } else if capture.fallback_code != 0 {
             DiagnosticCode::SonyFallback
         } else if capture.vram_generation != capture.vram_copied_generation {
             DiagnosticCode::VramPending
@@ -235,10 +240,7 @@ impl BridgeObserver {
             DiagnosticCode::Observed
         };
 
-        let action = match code {
-            DiagnosticCode::SonyFallback => BridgeAction::FallbackRequested,
-            _ => BridgeAction::DiagnosticOnly,
-        };
+        let action = BridgeAction::DiagnosticOnly;
 
         Observation {
             code,
@@ -256,7 +258,9 @@ impl BridgeObserver {
             action: match code {
                 DiagnosticCode::SessionChanged
                 | DiagnosticCode::RingGap
-                | DiagnosticCode::FrameBoundary => BridgeAction::DiagnosticOnly,
+                | DiagnosticCode::FrameBoundary
+                | DiagnosticCode::DuplicateEvent
+                | DiagnosticCode::StaleEvent => BridgeAction::DiagnosticOnly,
                 _ => BridgeAction::Observed,
             },
             session: self.session,
@@ -343,15 +347,16 @@ mod tests {
     }
 
     #[test]
-    fn bounds_an_old_sequence_as_one_loss() {
+    fn stale_sequence_does_not_rewind_or_count_as_loss() {
         let mut observer = BridgeObserver::new();
 
         observer.observe(event(7, 20, 1));
         let result = observer.observe(event(7, 19, 1));
 
-        assert_eq!(result.code, DiagnosticCode::RingGap);
-        assert_eq!(result.lost_events, 1);
-        assert_eq!(observer.lost_events(), 1);
+        assert_eq!(result.code, DiagnosticCode::StaleEvent);
+        assert_eq!(result.lost_events, 0);
+        assert_eq!(observer.observe(event(7, 21, 1)).code, DiagnosticCode::Observed);
+        assert_eq!(observer.lost_events(), 0);
     }
 
     #[test]
@@ -382,7 +387,22 @@ mod tests {
             ..CaptureSnapshot::default()
         });
         assert_eq!(fallback.code, DiagnosticCode::SonyFallback);
-        assert_eq!(fallback.action, BridgeAction::FallbackRequested);
+        assert_eq!(fallback.action, BridgeAction::DiagnosticOnly);
+    }
+
+    #[test]
+    fn gap_and_session_change_preserve_flip() {
+        let mut observer = BridgeObserver::default();
+        observer.observe(event(0, 1, 1));
+        assert_eq!(observer.observe(event(0, 3, EVENT_FRAMEBUFFER_FLIP)).code, DiagnosticCode::RingGap);
+        assert_eq!(observer.frame(), 1);
+        assert_eq!(observer.observe(event(0, 3, EVENT_FRAMEBUFFER_FLIP)).code, DiagnosticCode::DuplicateEvent);
+        assert_eq!(observer.frame(), 1);
+        assert_eq!(observer.observe(event(8, 0, EVENT_FRAMEBUFFER_FLIP)).code, DiagnosticCode::SessionChanged);
+        assert_eq!(observer.frame(), 1);
+        assert_eq!(observer.events_seen(), 1);
+        assert_eq!(observer.lost_events(), 0);
+        assert_eq!(observer.observe_capture(CaptureSnapshot::default()).code, DiagnosticCode::StaleCapture);
     }
 
     #[test]
