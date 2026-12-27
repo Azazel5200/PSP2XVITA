@@ -78,6 +78,11 @@ pub struct Observation {
     pub lost_events: u32,
 }
 
+// Stable sizes for the snapshots that will cross the future adapter ABI.
+const _: () = assert!(core::mem::size_of::<EventSnapshot>() == 32);
+const _: () = assert!(core::mem::size_of::<CaptureSnapshot>() == 36);
+const _: () = assert!(core::mem::size_of::<Observation>() == 20);
+
 /// Bounded state for one running session. No allocation and no locks.
 /// This is internal Rust state, not an FFI payload.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -274,6 +279,17 @@ mod tests {
         assert_eq!(result.code, DiagnosticCode::RingGap);
         assert_eq!(result.lost_events, 1);
         assert_eq!(observer.lost_events(), 1);
+    }
+
+    #[test]
+    fn accepts_sequence_wrap_without_reporting_a_gap() {
+        let mut observer = BridgeObserver::new();
+
+        observer.observe(event(7, u32::MAX, 1));
+        let result = observer.observe(event(7, 0, 1));
+
+        assert_eq!(result.code, DiagnosticCode::Observed);
+        assert_eq!(observer.lost_events(), 0);
     }
 
     #[test]
