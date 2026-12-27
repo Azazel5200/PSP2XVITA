@@ -3,7 +3,18 @@ set -eu
 
 REPOSITORY_URL="https://github.com/Divi-0/adrenaline-native-res.git"
 REFERENCE_COMMIT="944e556cea317bf112043ba3bf8bc06460647f9b"
-DESTINATION="${NATIVERES_DEST:-integrations/nativeres}"
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+PROJECT_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
+
+if [ -n "${NATIVERES_DEST:-}" ]; then
+  case "$NATIVERES_DEST" in
+    /*) DESTINATION="$NATIVERES_DEST" ;;
+    *) DESTINATION="$PROJECT_ROOT/$NATIVERES_DEST" ;;
+  esac
+else
+  DESTINATION="$PROJECT_ROOT/integrations/nativeres"
+fi
+
 MODE="${1:-}"
 
 case "$MODE" in
